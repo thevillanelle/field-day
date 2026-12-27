@@ -7,11 +7,11 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Field Day — find your person through play",
-  description: "Field Day matches you with people through async games. Play first. Connect after.",
+  title: "Field Day: find your people through play",
+  description: "Meet friends, business contacts or a date over a game. Play first. Connect after.",
   openGraph: {
     title: "Field Day",
-    description: "Find your person through play.",
+    description: "Friends, Biz and Dating. Play first, connect after.",
     siteName: "Field Day",
   },
 };

@@ -1,4 +1,9 @@
-export type Vertical = "dating" | "school" | "friends" | "work";
+// Everything the app offers. The database enum also still holds "school", which
+// was planned once and is not offered.
+export type LiveVertical = "friends" | "biz" | "dating";
+export type Vertical = LiveVertical;
+
+export type EnrollmentStatus = "active" | "waitlist";
 
 export type VibeType = "explorer" | "challenger" | "creator" | "wanderer";
 
@@ -33,6 +38,9 @@ export interface DbUser {
   google_id: string;
   email_domain: string;
   created_at: string;
+  last_active_at: string;
+  reviewed_at: string | null;
+  paused_at: string | null;
 }
 
 export interface DbProfile {
@@ -47,6 +55,10 @@ export interface DbProfile {
   interests: string[];
   hobbies: string[];
   is_public: boolean;
+  display_name: string | null;
+  visibility: Record<string, string>;
+  default_game: string | null;
+  nearby: boolean;
 }
 
 export interface DbVerticalEnrollment {
@@ -56,6 +68,7 @@ export interface DbVerticalEnrollment {
   intent: string | null;
   orientation: string | null;
   seeking: string[];
+  status: EnrollmentStatus;
   enrolled_at: string;
 }
 
@@ -70,8 +83,9 @@ export interface DbEvent {
   match_drop_at: string | null;
   play_window_start: string | null;
   play_window_end: string | null;
-  created_by: string;
+  created_by: string | null;
   created_at: string;
+  join_code: string | null;
 }
 
 export interface DbMatch {
@@ -86,6 +100,12 @@ export interface DbMatch {
   status: MatchStatus;
   expires_at: string | null;
   created_at: string;
+  game_settled: boolean;
+  proposed_game: string | null;
+  proposed_by: string | null;
+  picked_by: string[];
+  left_by: string | null;
+  never_again: boolean;
 }
 
 export interface MatchReason {
@@ -103,6 +123,7 @@ export interface DbFieldNote {
   to_user_id: string;
   type: FieldNoteType;
   content: Record<string, unknown>;
+  flags: string[];
   is_read: boolean;
   created_at: string;
 }
@@ -146,13 +167,29 @@ export interface DbGameSession {
   completed_at: string | null;
 }
 
-export interface DbSchoolProfile {
+export interface DbBizProfile {
   user_id: string;
-  school_name: string;
-  major: string | null;
-  year: "freshman" | "sophomore" | "junior" | "senior" | "grad" | null;
-  campus: string | null;
-  verified_at: string;
+  headline: string;
+  industry: string;
+  company: string | null;
+}
+
+export interface DbReport {
+  id: string;
+  reporter_id: string | null;
+  reported_user_id: string | null;
+  match_id: string | null;
+  reason: string;
+  details: string | null;
+  status: string;
+  created_at: string;
+}
+
+export interface DbBlock {
+  id: string;
+  blocker_id: string;
+  blocked_id: string;
+  created_at: string;
 }
 
 export interface DbPlayAgainSignal {
@@ -169,20 +206,4 @@ export interface DbConnection {
   vertical: Vertical;
   match_id: string;
   connected_at: string;
-}
-
-// ─── Enriched / view types ────────────────────────────────────────────────────
-
-export interface PublicProfile extends DbProfile {
-  user: Pick<DbUser, "id" | "name" | "avatar_url" | "email_domain">;
-  school?: DbSchoolProfile;
-  verticals: Vertical[];
-}
-
-export interface MatchWithPlayers extends DbMatch {
-  player_1: PublicProfile;
-  player_2: PublicProfile;
-  game: DbGame;
-  my_play_again: boolean;
-  partner_play_again: boolean;
 }
