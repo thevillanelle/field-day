@@ -1,6 +1,7 @@
 import type { VibeType, Vertical, DbBizProfile, DbProfile, DbUser } from "./types";
 import { GAME_BY_SLUG, LONG_GAMES } from "./games-data";
 import { genderGroup } from "./profile-options";
+import { cleanAnswers, habitsFit } from "./quiz";
 import { intentFit } from "./verticals";
 
 // ─── Vibe type compatibility matrix ──────────────────────────────────────────
@@ -49,9 +50,10 @@ export interface MatchCandidate {
   // Why they joined this vertical (vertical_enrollments.intent).
   intent?: string | null;
   biz?: Pick<DbBizProfile, "industry" | "company"> | null;
-  preferShortGames?: boolean;
   preferNoDrawing?: boolean;
 }
+
+const wantsShort = (c: MatchCandidate) => c.profile.quiz_answers?.pace === "pace-quick";
 
 export interface MatchPair {
   player1: MatchCandidate;
@@ -84,6 +86,8 @@ const VERTICAL_WEIGHTS: Record<Vertical, ScoringWeights> = {
   biz:     { vibeCompat: 0.15, intent: 0.40, interests: 0.20, differentOrg: 0.15, drawingCompat: 0.05, durationCompat: 0.05 },
   dating:  { vibeCompat: 0.25, intent: 0.30, interests: 0.35, differentOrg: 0,    drawingCompat: 0.05, durationCompat: 0.05 },
 };
+
+const MAX_HABITS_SHARE = 0.25;
 
 // ─── Same company check ───────────────────────────────────────────────────────
 // Most people sign in with a personal address, so a shared public email domain
@@ -129,10 +133,15 @@ function scorePair(
   const drawScore = bothOk ? w.drawingCompat : 0;
 
   // Duration compatibility
-  const durationScore =
-    a.preferShortGames === b.preferShortGames ? w.durationCompat : 0;
+  const durationScore = wantsShort(a) === wantsShort(b) ? w.durationCompat : 0;
 
-  return vibeScore + intentScore + orgScore + interestScore + drawScore + durationScore;
+  const base = vibeScore + intentScore + orgScore + interestScore + drawScore + durationScore;
+
+  // The optional quiz answers take over up to a quarter of the score, in step
+  // with how many of them both people have given.
+  const habits = habitsFit(cleanAnswers(a.profile.quiz_answers), cleanAnswers(b.profile.quiz_answers));
+  const share = MAX_HABITS_SHARE * habits.known;
+  return base * (1 - share) + habits.fit * share;
 }
 
 // ─── Game suggestion ──────────────────────────────────────────────────────────
@@ -154,7 +163,7 @@ function suggestGame(
   }
 
   // Override: short session + long game
-  const wantShort = a.preferShortGames || b.preferShortGames;
+  const wantShort = wantsShort(a) || wantsShort(b);
   if (wantShort && LONG_GAMES.has(suggestion.slug)) {
     suggestion = { slug: "hot-take", why: "Quick, punchy, revealing. Perfect for a short session." };
   }

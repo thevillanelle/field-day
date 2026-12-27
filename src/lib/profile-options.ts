@@ -7,6 +7,9 @@ export const GENDERS = [
   { id: "self-described", label: "I'd rather describe it myself" },
 ] as const;
 
+// A listed option by its label, or whatever someone wrote for themselves.
+export const genderLabel = (gender: string | null) => GENDERS.find((g) => g.id === gender)?.label ?? gender;
+
 export const SEEKING_OPTIONS = [
   { id: "women", label: "Women" },
   { id: "men", label: "Men" },

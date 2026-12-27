@@ -1,4 +1,3 @@
-import { auth } from "@/auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -6,7 +5,6 @@ import { Card } from "@/components/ui/card";
 import { VerticalBadge } from "@/components/vertical-badge";
 import { getDashboard } from "@/lib/dashboard";
 import { GAME_BY_SLUG } from "@/lib/games-data";
-import { firstName } from "@/lib/match-access";
 import { getOnboarding } from "@/lib/onboarding";
 import { pageUserId } from "@/lib/session";
 
@@ -18,15 +16,15 @@ const STATE = {
 
 export default async function DashboardPage() {
   const userId = await pageUserId();
-  const { nextStep } = await getOnboarding(userId);
+  const { profile, nextStep } = await getOnboarding(userId);
   if (nextStep) redirect(nextStep);
 
-  const [session, { games, connections }] = await Promise.all([auth(), getDashboard(userId)]);
+  const { games, connections } = await getDashboard(userId);
 
   return (
     <div className="max-w-3xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-10 flex flex-col gap-8">
       <div>
-        <h1 className="text-2xl font-bold text-[#2d1a0e]">Hey, {firstName(session?.user?.name ?? "you")} 👋</h1>
+        <h1 className="text-2xl font-bold text-[#2d1a0e]">{profile?.display_name ? `Hey, ${profile.display_name}` : "Hey"} 👋</h1>
         <p className="text-[#6b6057] mt-1">Your games and the people you&apos;ve connected with.</p>
       </div>
 
@@ -48,6 +46,9 @@ export default async function DashboardPage() {
                 <div className="flex flex-col items-start gap-1.5 min-w-0">
                   <VerticalBadge vertical={g.vertical} />
                   <p className="font-bold text-[#2d1a0e]">{GAME_BY_SLUG.get(g.slug)?.name} with {g.partner}</p>
+                  {(g.choosing || g.endsSoon) && (
+                    <p className="text-xs text-[#6b6057]">{[g.choosing && `${g.partner} suggested another game`, g.endsSoon && "Ends soon"].filter(Boolean).join(" · ")}</p>
+                  )}
                   {g.unread > 0 && <p className="text-xs font-medium text-[#3a7d44]">{g.unread} new {g.unread === 1 ? "note" : "notes"}</p>}
                 </div>
                 <span className={`rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${STATE[g.state].className}`}>{STATE[g.state].label}</span>

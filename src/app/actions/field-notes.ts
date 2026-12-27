@@ -1,16 +1,17 @@
 "use server";
 
 import { detectContactInfo } from "@/lib/contact-info";
-import { firstName, getMatchAccess } from "@/lib/match-access";
+import { getMatchAccess } from "@/lib/match-access";
 import type { DbFieldNote } from "@/lib/types";
+import { playerName } from "@/lib/visibility";
 
 const LOCKED = "Finish the game together to unlock field notes.";
 
 // Play first, connect after: notes open once the pair's game is complete,
-// and close for good if either blocks the other.
+// and close when the match does, unless the two connected.
 async function getNotesAccess(matchId: string) {
   const access = await getMatchAccess(matchId);
-  if (!access || access.blocked) return null;
+  if (!access || access.closed) return null;
   const { data: session } = await access.supabase.from("game_sessions").select("status").eq("match_id", matchId).maybeSingle();
   return session?.status === "complete" ? access : null;
 }
@@ -20,16 +21,17 @@ export async function getFieldNotes(matchId: string) {
   if (!access) return { error: LOCKED };
   const { supabase, userId, otherUserId } = access;
 
-  const [{ data: notes }, { data: partner }] = await Promise.all([
+  const [{ data: notes }, { data: partner }, { data: partnerProfile }] = await Promise.all([
     supabase.from("field_notes").select("*").eq("match_id", matchId).order("created_at", { ascending: true }).returns<DbFieldNote[]>(),
     supabase.from("users").select("name").eq("id", otherUserId).maybeSingle(),
+    supabase.from("profiles").select("display_name").eq("user_id", otherUserId).maybeSingle(),
   ]);
 
   // Mark anything sent to me as read now that I've opened the thread.
   await supabase.from("field_notes").update({ is_read: true }).eq("match_id", matchId).eq("to_user_id", userId).eq("is_read", false);
 
   return {
-    partnerFirstName: firstName(partner?.name),
+    partnerFirstName: playerName(partnerProfile, partner?.name),
     notes: (notes ?? []).map((n) => ({
       id: n.id,
       mine: n.from_user_id === userId,

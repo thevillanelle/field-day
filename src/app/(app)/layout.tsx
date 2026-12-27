@@ -1,7 +1,9 @@
 import { auth } from "@/auth";
 import Link from "next/link";
 import { UserMenu } from "@/components/user-menu";
+import { touchActive } from "@/lib/activity";
 import { pageUserId } from "@/lib/session";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +15,7 @@ const LINKS = [
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const userId = await pageUserId();
-  const session = await auth();
+  const [session] = await Promise.all([auth(), touchActive(createAdminClient(), userId)]);
 
   return (
     <div className="min-h-screen bg-[#faf8f3] flex flex-col">

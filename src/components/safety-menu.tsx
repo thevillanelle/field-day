@@ -12,7 +12,7 @@ export function SafetyMenu({ matchId, partnerFirstName }: { matchId: string; par
   const [mode, setMode] = useState<"closed" | "report" | "confirmBlock">("closed");
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
-  const [alsoBlock, setAlsoBlock] = useState(true);
+  const [alsoBlock, setAlsoBlock] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export function SafetyMenu({ matchId, partnerFirstName }: { matchId: string; par
     return (
       <div className="flex flex-col gap-2 text-sm">
         <p className="text-[#2d1a0e]">
-          Block {partnerFirstName}? You won&apos;t be matched again and any games or notes between you will close.
+          Block {partnerFirstName}? You won&apos;t be matched again and any games or notes between you will close. We won&apos;t tell {partnerFirstName}.
         </p>
         {error && <p role="alert" className="text-red-700">{error}</p>}
         <div className="flex gap-2">

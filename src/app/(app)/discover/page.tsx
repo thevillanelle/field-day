@@ -3,12 +3,18 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { getOnboarding } from "@/lib/onboarding";
 import { pageUserId } from "@/lib/session";
-import { VERTICALS, intentLabel } from "@/lib/verticals";
+import { VerticalBadge } from "@/components/vertical-badge";
+import { VERTICALS, intentLabel, verticalMeta } from "@/lib/verticals";
+import { myRooms } from "@/app/actions/rooms";
+import { cityKey } from "@/lib/city";
 import { FindMatchButton } from "./find-match-button";
+import { JoinRoom, LeaveRoom } from "./rooms";
 
 export default async function DiscoverPage() {
-  const { enrollments, nextStep } = await getOnboarding(await pageUserId());
+  const { profile, enrollments, nextStep } = await getOnboarding(await pageUserId());
   if (nextStep) redirect(nextStep);
+  const rooms = await myRooms();
+  const nearby = Boolean(profile?.nearby && cityKey(profile.location));
   const joined = new Map(enrollments.map((e) => [e.vertical, e]));
 
   return (
@@ -30,7 +36,10 @@ export default async function DiscoverPage() {
               </p>
             </div>
             {enrollment ? (
-              <FindMatchButton vertical={v.id} label={v.cta} />
+              <div className="flex flex-col items-start sm:items-end gap-2">
+                <FindMatchButton vertical={v.id} label={v.cta} />
+                {nearby && <FindMatchButton vertical={v.id} label="Someone nearby" options={{ nearby: true }} quiet />}
+              </div>
             ) : (
               <Link href={`/onboarding/vertical?vertical=${v.id}`} className="self-start sm:self-auto rounded-full border border-[#cfc5b8] bg-white px-6 py-2 text-sm font-medium text-[#2d1a0e] hover:border-[#3a7d44]">
                 Join {v.label}
@@ -39,6 +48,33 @@ export default async function DiscoverPage() {
           </Card>
         );
       })}
+
+      {!nearby && (
+        <p className="text-sm text-[#6b6057]">
+          Want to meet people in your city? <Link href="/settings" className="text-[#3a7d44] underline underline-offset-2">Turn on nearby matching</Link>.
+        </p>
+      )}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-bold text-[#2d1a0e]">Event rooms</h2>
+        {rooms.map((r) => (
+          <Card key={r.id} className="rounded-2xl border border-[#e0d8ce] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-col items-start gap-1.5">
+              <VerticalBadge vertical={r.vertical} />
+              <h3 className="font-bold text-[#2d1a0e]">{r.name}</h3>
+              <LeaveRoom roomId={r.id} />
+            </div>
+            {joined.has(r.vertical) ? (
+              <FindMatchButton vertical={r.vertical} label="Find someone in the room" options={{ roomId: r.id }} />
+            ) : (
+              <Link href={`/onboarding/vertical?vertical=${r.vertical}`} className="self-start sm:self-auto rounded-full border border-[#cfc5b8] bg-white px-6 py-2 text-sm font-medium text-[#2d1a0e] hover:border-[#3a7d44]">
+                Join {verticalMeta(r.vertical).label} to play here
+              </Link>
+            )}
+          </Card>
+        ))}
+        <JoinRoom />
+      </section>
     </div>
   );
 }

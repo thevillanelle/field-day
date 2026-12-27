@@ -235,3 +235,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
 export const LONG_GAMES = new Set(["lichess", "gartic-phone", "codenames", "story-chain", "battleship"]);
 
 export const GAME_BY_SLUG = new Map(GAMES_SEED.map((g) => [g.slug, g]));
+
+// The games two people can play here in a field, for picking one.
+export const playableGames = (vertical: Vertical) => GAMES_SEED.filter((g) => g.is_native && g.compatible_verticals.includes(vertical));
+export const isPlayable = (slug: unknown, vertical: Vertical): slug is string => playableGames(vertical).some((g) => g.slug === slug);

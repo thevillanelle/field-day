@@ -38,6 +38,9 @@ export interface DbUser {
   google_id: string;
   email_domain: string;
   created_at: string;
+  last_active_at: string;
+  reviewed_at: string | null;
+  paused_at: string | null;
 }
 
 export interface DbProfile {
@@ -52,6 +55,10 @@ export interface DbProfile {
   interests: string[];
   hobbies: string[];
   is_public: boolean;
+  display_name: string | null;
+  visibility: Record<string, string>;
+  default_game: string | null;
+  nearby: boolean;
 }
 
 export interface DbVerticalEnrollment {
@@ -76,8 +83,9 @@ export interface DbEvent {
   match_drop_at: string | null;
   play_window_start: string | null;
   play_window_end: string | null;
-  created_by: string;
+  created_by: string | null;
   created_at: string;
+  join_code: string | null;
 }
 
 export interface DbMatch {
@@ -92,6 +100,12 @@ export interface DbMatch {
   status: MatchStatus;
   expires_at: string | null;
   created_at: string;
+  game_settled: boolean;
+  proposed_game: string | null;
+  proposed_by: string | null;
+  picked_by: string[];
+  left_by: string | null;
+  never_again: boolean;
 }
 
 export interface MatchReason {

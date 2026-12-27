@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { findMatch } from "@/app/actions/discover";
+import { findMatch, type FindOptions } from "@/app/actions/discover";
 import type { LiveVertical } from "@/lib/types";
 
-export function FindMatchButton({ vertical, label }: { vertical: LiveVertical; label: string }) {
+export function FindMatchButton({ vertical, label, options, quiet }: { vertical: LiveVertical; label: string; options?: FindOptions; quiet?: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -14,7 +14,7 @@ export function FindMatchButton({ vertical, label }: { vertical: LiveVertical; l
   async function handleClick() {
     setPending(true);
     setError(null);
-    const result = await findMatch(vertical);
+    const result = await findMatch(vertical, options);
     setPending(false);
 
     if (result?.error) {
@@ -29,7 +29,8 @@ export function FindMatchButton({ vertical, label }: { vertical: LiveVertical; l
       <Button
         onClick={handleClick}
         disabled={pending}
-        className="rounded-full bg-[#3a7d44] hover:bg-[#2e6337] text-white h-10 px-6"
+        variant={quiet ? "outline" : "default"}
+        className={`rounded-full h-10 px-6 ${quiet ? "border-[#cfc5b8] bg-white text-[#2d1a0e]" : "bg-[#3a7d44] hover:bg-[#2e6337] text-white"}`}
       >
         {pending ? "Finding someone…" : label}
       </Button>

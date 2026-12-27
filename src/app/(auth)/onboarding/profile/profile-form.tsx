@@ -13,7 +13,7 @@ import type { DbProfile } from "@/lib/types";
 
 const FIELD = "border-[#e0d8ce]";
 
-export function ProfileForm({ profile, editing, next }: { profile: DbProfile | null; editing: boolean; next: string }) {
+export function ProfileForm({ name, profile, editing, next }: { name: string; profile: DbProfile | null; editing: boolean; next: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -50,9 +50,15 @@ export function ProfileForm({ profile, editing, next }: { profile: DbProfile | n
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           <div className="flex flex-col gap-1.5">
+            <Label htmlFor="displayName">Name</Label>
+            <Input id="displayName" name="displayName" maxLength={40} required defaultValue={name} autoComplete="off" className={FIELD} />
+            <p className="text-xs text-[#6b6057]">What other players call you. It doesn&apos;t have to be your real name.</p>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="age">Age</Label>
             <Input id="age" name="age" type="number" inputMode="numeric" min={MIN_AGE} max={120} required defaultValue={profile?.age ?? ""} className={FIELD} />
-            <p className="text-xs text-[#6b6057]">Field Day is {MIN_AGE} and over. Matches don&apos;t see your age.</p>
+            <p className="text-xs text-[#6b6057]">Field Day is {MIN_AGE} and over. Your age stays private unless you choose to show it in Settings.</p>
           </div>
 
           <div className="flex flex-col gap-1.5">

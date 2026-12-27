@@ -2,12 +2,16 @@
 
 import { signOut } from "@/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { cityKey } from "@/lib/city";
 import { detectContactInfo } from "@/lib/contact-info";
+import { GAMES_SEED } from "@/lib/games-data";
 import { getOnboarding } from "@/lib/onboarding";
 import { INDUSTRIES, INTERESTS, MAX_INTERESTS, MIN_AGE, SEEKING_OPTIONS } from "@/lib/profile-options";
+import { cleanAnswers, coreDone, vibeFrom } from "@/lib/quiz";
 import { requireUserId } from "@/lib/session";
-import type { LiveVertical, VibeType } from "@/lib/types";
+import type { LiveVertical } from "@/lib/types";
 import { isLiveVertical, verticalMeta } from "@/lib/verticals";
+import { readVisibility } from "@/lib/visibility";
 
 const NO_CONTACT = "Keep phone numbers, emails, links and handles out of your profile. You can swap those once you connect.";
 
@@ -21,16 +25,20 @@ export async function saveProfile(formData: FormData) {
   if (age < MIN_AGE) return { error: `You must be at least ${MIN_AGE} to use Field Day.` };
 
   const bio = text(formData.get("bio"), 300);
-  if (bio && detectContactInfo(bio).length > 0) return { error: NO_CONTACT };
+  const displayName = text(formData.get("displayName"), 40);
+  if (!displayName) return { error: "Pick a name for other players to see." };
+  if ([bio, displayName].some((t) => t && detectContactInfo(t).length > 0)) return { error: NO_CONTACT };
 
   const choice = text(formData.get("gender"), 60);
   const gender = choice === "self-described" ? text(formData.get("genderText"), 60) : choice;
   const interests = formData.getAll("interests").filter((i): i is string => INTERESTS.includes(String(i))).slice(0, MAX_INTERESTS);
 
+  const location = text(formData.get("location"), 80);
   const { error } = await createAdminClient()
     .from("profiles")
     .upsert(
-      { user_id: userId, age, bio, gender, interests, location: text(formData.get("location"), 80), updated_at: new Date().toISOString() },
+      // No city, no nearby matching.
+      { user_id: userId, display_name: displayName, age, bio, gender, interests, location, ...(cityKey(location) ? {} : { nearby: false }), updated_at: new Date().toISOString() },
       { onConflict: "user_id" }
     );
   if (error) return { error: "We couldn't save that. Try again in a moment." };
@@ -97,7 +105,7 @@ export async function leaveVertical(vertical: LiveVertical) {
   // Free the other player instead of leaving them waiting on someone who left.
   await supabase
     .from("matches")
-    .update({ status: "completed" })
+    .update({ status: "completed", left_by: userId })
     .eq("vertical", vertical)
     .eq("status", "active")
     .or(`player_1_id.eq.${userId},player_2_id.eq.${userId}`);
@@ -112,56 +120,41 @@ export async function deleteAccount(confirmation: string) {
   await signOut({ redirectTo: "/" });
 }
 
-// ─── Vibe quiz scoring ──────────────────────────────────────────────────────
-// Each answer nudges toward one or two vibe types; the highest total wins.
-// Ties fall back to "wanderer" (the lowest-commitment, broadest-compat type
-// per matching.ts's VIBE_COMPAT matrix).
-
-const VIBE_WEIGHTS: Record<string, Partial<Record<VibeType, number>>> = {
-  "trip-research": { explorer: 2 },
-  "trip-wing-it": { wanderer: 2 },
-  "trip-plan-everything": { challenger: 2 },
-  "trip-whoever-invites": { creator: 1, wanderer: 1 },
-  "weekend-new-place": { explorer: 2 },
-  "weekend-competitive-game": { challenger: 2 },
-  "weekend-making-something": { creator: 2 },
-  "weekend-low-key": { wanderer: 2 },
-  "conflict-debate-it-out": { challenger: 2 },
-  "conflict-need-space": { wanderer: 2 },
-  "conflict-reframe-it": { creator: 1, explorer: 1 },
-  "energy-plan-the-plan": { challenger: 1, explorer: 1 },
-  "energy-see-what-happens": { wanderer: 2 },
-  "energy-make-something-of-it": { creator: 2 },
-};
-const QUIZ_QUESTIONS = ["trip", "weekend", "conflict", "energy"];
-
+// Saves whatever was answered on top of earlier answers, so someone can retake
+// the main questions without losing the optional ones.
 export async function saveQuiz(answers: Record<string, string>) {
   const userId = await requireUserId();
+  const { profile } = await getOnboarding(userId);
+  if (!profile) return { error: "Finish your profile first." };
 
-  const clean: Record<string, string> = {};
-  for (const q of QUIZ_QUESTIONS) {
-    const answer = answers?.[q];
-    if (typeof answer !== "string" || !answer.startsWith(`${q}-`) || !VIBE_WEIGHTS[answer]) {
-      return { error: "Answer every question to get your vibe." };
-    }
-    clean[q] = answer;
-  }
+  const all = { ...cleanAnswers(profile.quiz_answers), ...cleanAnswers(answers) };
+  if (!coreDone(all)) return { error: "Answer every question to get your vibe." };
+  const vibeType = vibeFrom(all);
 
-  const totals: Record<VibeType, number> = { explorer: 0, challenger: 0, creator: 0, wanderer: 0 };
-  for (const answer of Object.values(clean)) {
-    for (const [vibe, points] of Object.entries(VIBE_WEIGHTS[answer]) as [VibeType, number][]) totals[vibe] += points;
-  }
-  const vibeType = (Object.keys(totals) as VibeType[]).reduce(
-    (best, vibe) => (totals[vibe] > totals[best] ? vibe : best),
-    "wanderer" as VibeType
-  );
-
-  const { data, error } = await createAdminClient()
-    .from("profiles")
-    .update({ vibe_type: vibeType, quiz_answers: clean })
-    .eq("user_id", userId)
-    .select("user_id");
+  const { error } = await createAdminClient().from("profiles").update({ vibe_type: vibeType, quiz_answers: all }).eq("user_id", userId);
   if (error) return { error: "We couldn't save that. Try again in a moment." };
-  if (!data?.length) return { error: "Finish your profile first." };
   return { success: true, vibeType };
+}
+
+export interface Preferences {
+  visibility: Record<string, string>;
+  defaultGame: string | null;
+  nearby: boolean;
+}
+
+export async function savePreferences(input: Preferences) {
+  const userId = await requireUserId();
+  const { profile } = await getOnboarding(userId);
+  if (!profile) return { error: "Finish your profile first." };
+  if (input.nearby && !cityKey(profile.location)) return { error: "Add your city to your profile to be matched nearby." };
+
+  const { error } = await createAdminClient()
+    .from("profiles")
+    .update({
+      visibility: readVisibility(input.visibility),
+      default_game: GAMES_SEED.some((g) => g.is_native && g.slug === input.defaultGame) ? input.defaultGame : null,
+      nearby: input.nearby === true,
+    })
+    .eq("user_id", userId);
+  return error ? { error: "We couldn't save that. Try again in a moment." } : { success: true };
 }

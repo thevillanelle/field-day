@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cityKey } from "@/lib/city";
 import { GAME_BY_SLUG } from "@/lib/games-data";
 import { findBestMatch, pairKey, runMatching, type MatchCandidate } from "@/lib/matching";
 import { genderGroup } from "@/lib/profile-options";
@@ -6,11 +7,11 @@ import type { LiveVertical, VibeType } from "@/lib/types";
 import { intentFit } from "@/lib/verticals";
 
 let n = 0;
-function player(over: { vibe?: VibeType | null; gender?: string | null; seeking?: string[]; intent?: string; interests?: string[]; domain?: string; company?: string } = {}): MatchCandidate {
+function player(over: { vibe?: VibeType | null; gender?: string | null; seeking?: string[]; intent?: string; interests?: string[]; domain?: string; company?: string; quiz?: Record<string, string> } = {}): MatchCandidate {
   const id = `p${++n}`;
   return {
-    user: { id, email: "", name: id, avatar_url: null, google_id: id, email_domain: over.domain ?? "gmail.com", created_at: "" },
-    profile: { user_id: id, bio: null, age: 30, location: null, gender: over.gender ?? null, vibe_type: over.vibe === undefined ? "explorer" : over.vibe, quiz_answers: null, skills: [], interests: over.interests ?? [], hobbies: [], is_public: true },
+    user: { id, email: "", name: id, avatar_url: null, google_id: id, email_domain: over.domain ?? "gmail.com", created_at: "", last_active_at: "", reviewed_at: null, paused_at: null },
+    profile: { user_id: id, bio: null, age: 30, location: null, gender: over.gender ?? null, vibe_type: over.vibe === undefined ? "explorer" : over.vibe, quiz_answers: over.quiz ?? null, skills: [], interests: over.interests ?? [], hobbies: [], is_public: true, display_name: null, visibility: {}, default_game: null, nearby: false },
     seeking: over.seeking,
     intent: over.intent,
     biz: over.company ? { industry: "Tech", company: over.company } : null,
@@ -111,5 +112,30 @@ describe("Dating", () => {
     const casual = player({ gender: "man", seeking: ["everyone"], intent: "casual" });
     const serious = player({ gender: "man", seeking: ["everyone"], intent: "serious" });
     expect(best(me, [casual, serious], "dating")).toBe(serious);
+  });
+});
+
+describe("optional quiz answers", () => {
+  const night = { clock: "clock-night", crowd: "crowd-one", winning: "winning-none" };
+  it("prefer the person who answered alike, and count for nothing when unanswered", () => {
+    const alike = player({ quiz: night });
+    const opposite = player({ quiz: { clock: "clock-morning", crowd: "crowd-many", winning: "winning-lots" } });
+    expect(best(player({ quiz: night }), [opposite, alike], "friends")).toBe(alike);
+    const score = (a: MatchCandidate, b: MatchCandidate) => findBestMatch(a, [b], "friends")!.score;
+    expect(score(player({ quiz: night }), player())).toBe(score(player(), player()));
+    expect(score(player({ quiz: night }), alike)).toBeLessThanOrEqual(1);
+  });
+
+  it("someone who likes quick games isn't given a long one", () => {
+    const quick = player({ vibe: "creator", quiz: { pace: "pace-quick" } });
+    expect(findBestMatch(quick, [player({ vibe: "creator" })], "friends")!.suggested_game).toBe("hot-take");
+  });
+});
+
+describe("cities", () => {
+  it("treats the ways people write a city as one place", () => {
+    for (const c of ["NYC", "New York City, NY", "new york", "Queens", "N.Y.C."]) expect(cityKey(c)).toBe("new york");
+    expect(cityKey("  ")).toBeNull();
+    expect(cityKey("Paris, France")).not.toBe(cityKey("NYC"));
   });
 });

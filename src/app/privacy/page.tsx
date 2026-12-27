@@ -15,18 +15,19 @@ export default function PrivacyPage() {
             <h2 className="font-bold mb-1">What we collect</h2>
             <p>
               When you sign in with Google, we receive your name, email address, and profile photo. We store what
-              you add to your profile (bio, age, location, gender, interests, vibe quiz results, and your headline, industry
-              and company if you join Biz) and the matches,
-              game results, and field notes generated as you use the app.
+              you add to your profile (the name you go by, bio, age, city, gender, interests, quiz answers, and your headline,
+              industry and company if you join Biz), the matches, game results, and field notes generated as you use the
+              app, any event rooms you join, and when you were last here, so a match isn&apos;t left waiting.
             </p>
           </section>
 
           <section>
             <h2 className="font-bold mb-1">What we don&apos;t do</h2>
             <p>
-              We don&apos;t sell your data. A match sees your first name, photo, bio and interests, plus your headline
-              and industry in Biz. Once you both choose to play again you&apos;re connected, and that person can also
-              see your full name, city, vibe type, and company in Biz. We never show matches your age or gender.
+              We don&apos;t sell your data. A match sees the name you picked, never the full name on your Google account.
+              For everything else (photo, bio, interests, city, vibe type, age, gender, and your work details in Biz) you
+              choose in Settings whether matches see it right away, after you&apos;ve finished a game together, or never.
+              Age and gender are never shown unless you turn them on.
             </p>
           </section>
 
@@ -35,15 +36,16 @@ export default function PrivacyPage() {
             <p>
               Your profile and the preferences you set in each field are used to find and score compatible matches. For Dating, who
               you&apos;re matched with is filtered by the preferences you set — we never match outside
-              what you&apos;ve told us you&apos;re looking for.
+              what you&apos;ve told us you&apos;re looking for. Nearby matching is off until you turn it on, and uses only the
+              city you typed. We don&apos;t track your location.
             </p>
           </section>
 
           <section>
             <h2 className="font-bold mb-1">Reports and safety</h2>
             <p>
-              If you report or block someone, we store that report so it can be reviewed. It is not shared with the
-              person you reported. Field notes are checked automatically for contact details like phone numbers and
+              If you report or block someone, we store that so our team can review it. We don&apos;t tell the other
+              person. An account that several people block is looked at by a person and may be paused. Field notes are checked automatically for contact details like phone numbers and
               links. Those notes are still delivered, and our team can review them to catch scams.
             </p>
           </section>

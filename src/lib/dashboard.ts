@@ -1,10 +1,12 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { firstName, isOver } from "@/lib/match-access";
+import { closeStaleMatches, hoursFromNow } from "@/lib/activity";
+import { playerName } from "@/lib/visibility";
 import type { DbConnection, DbGameSession, DbMatch } from "@/lib/types";
 
 export async function getDashboard(userId: string) {
   const supabase = createAdminClient();
+  await closeStaleMatches(supabase);
   const mine = `player_1_id.eq.${userId},player_2_id.eq.${userId}`;
 
   const [{ data: matches }, { data: connections }, { data: blocks }, { data: unread }] = await Promise.all([
@@ -18,15 +20,23 @@ export async function getDashboard(userId: string) {
 
   const blocked = new Set(blocks.flatMap((b) => [b.blocker_id, b.blocked_id]));
   const other = (a: string, b: string) => (a === userId ? b : a);
-  const live = matches.filter((m) => !isOver(m) && !blocked.has(other(m.player_1_id, m.player_2_id)));
-  const connected = connections.filter((c) => !blocked.has(other(c.user_1_id, c.user_2_id)));
+  const open = matches.filter((m) => !blocked.has(other(m.player_1_id, m.player_2_id)));
+  const linked = connections.filter((c) => !blocked.has(other(c.user_1_id, c.user_2_id)));
 
-  const people = [...new Set([...live.map((m) => other(m.player_1_id, m.player_2_id)), ...connected.map((c) => other(c.user_1_id, c.user_2_id))])];
-  const [{ data: users }, { data: sessions }] = await Promise.all([
-    supabase.from("users").select("id, name, avatar_url").in("id", people),
-    supabase.from("game_sessions").select("match_id, status, result").in("match_id", live.map((m) => m.id)).returns<Pick<DbGameSession, "match_id" | "status" | "result">[]>(),
+  const people = [...new Set([...open.map((m) => other(m.player_1_id, m.player_2_id)), ...linked.map((c) => other(c.user_1_id, c.user_2_id))])];
+  const [{ data: users }, { data: profiles }, { data: deadlines }, { data: sessions }] = await Promise.all([
+    supabase.from("users").select("id, name, paused_at").in("id", people),
+    supabase.from("profiles").select("user_id, display_name").in("user_id", people),
+    supabase.from("match_deadlines").select("match_id, ends_at").in("match_id", open.map((m) => m.id)),
+    supabase.from("game_sessions").select("match_id, status, result").in("match_id", open.map((m) => m.id)).returns<Pick<DbGameSession, "match_id" | "status" | "result">[]>(),
   ]);
-  const userById = new Map((users ?? []).map((u) => [u.id, u]));
+  if (!users || !profiles) throw new Error("Couldn't load dashboard");
+
+  const nameById = new Map(users.map((u) => [u.id as string, playerName(profiles.find((p) => p.user_id === u.id), u.name)]));
+  const around = new Set(users.filter((u) => !u.paused_at).map((u) => u.id as string));
+  const live = open.filter((m) => around.has(other(m.player_1_id, m.player_2_id)));
+  const connected = linked.filter((c) => around.has(other(c.user_1_id, c.user_2_id)));
+  const soon = new Set((deadlines ?? []).filter((d) => d.ends_at && new Date(d.ends_at) < new Date(hoursFromNow(12))).map((d) => d.match_id));
   const sessionByMatch = new Map((sessions ?? []).map((s) => [s.match_id, s]));
   const unreadByMatch = new Map<string, number>();
   for (const n of unread) unreadByMatch.set(n.match_id, (unreadByMatch.get(n.match_id) ?? 0) + 1);
@@ -43,8 +53,10 @@ export async function getDashboard(userId: string) {
         matchId: m.id,
         vertical: m.vertical,
         slug: m.suggested_game,
-        partner: firstName(userById.get(other(m.player_1_id, m.player_2_id))?.name),
+        partner: nameById.get(other(m.player_1_id, m.player_2_id))!,
         state: session?.status === "complete" ? ("done" as const) : myTurn ? ("your-turn" as const) : ("waiting" as const),
+        choosing: m.proposed_game !== null && m.proposed_by !== userId,
+        endsSoon: soon.has(m.id),
         unread: unreadByMatch.get(m.id) ?? 0,
       };
     }),
@@ -52,7 +64,7 @@ export async function getDashboard(userId: string) {
       matchId: c.match_id,
       userId: other(c.user_1_id, c.user_2_id),
       vertical: c.vertical,
-      name: (userById.get(other(c.user_1_id, c.user_2_id))?.name ?? "Player") as string,
+      name: nameById.get(other(c.user_1_id, c.user_2_id))!,
       unread: unreadByMatch.get(c.match_id) ?? 0,
     })),
   };

@@ -27,7 +27,7 @@ export function GameResults({ detail }: { detail: MatchDetail }) {
             <span className="text-[#6b6057]">{r.prompt}</span>
             <span className="flex flex-wrap gap-x-4 gap-y-1 text-[#2d1a0e]">
               <span>You: <b>{r.mine}</b></span>
-              <span>{partner.firstName}: <b>{r.theirs}</b></span>
+              <span>{partner.name}: <b>{r.theirs}</b></span>
               {r.aligned && <span className="font-medium text-[#2e6337]">In sync ✓</span>}
             </span>
           </li>
