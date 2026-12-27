@@ -44,9 +44,8 @@
 
   /* Vertical accents */
   --color-dating:        #e85d8a;
-  --color-school:        #4a90d9;
   --color-friends:       #d4a017;
-  --color-work:          #2d6a4f;
+  --color-biz:           #2d6a4f;
 
   /* Fonts */
   --font-sans: var(--font-geist-sans);
@@ -95,15 +94,6 @@
   --input:                oklch(1 0 0 / 15%);
   --ring:                 #52a85f;
 }
-
-/* Vertical surface tints — apply to a container to theme its content */
-.vertical-dating  { --vertical-color: #e85d8a; --vertical-bg: #fdf0f5; }
-.vertical-school  { --vertical-color: #4a90d9; --vertical-bg: #eff6fd; }
-.vertical-friends { --vertical-color: #d4a017; --vertical-bg: #fdf9e8; }
-.vertical-work    { --vertical-color: #2d6a4f; --vertical-bg: #eef6f2; }
-
-.vertical-accent    { color: var(--vertical-color, #3a7d44); }
-.vertical-accent-bg { background-color: var(--vertical-bg, #faf8f3); }
 
 @layer base {
   * {

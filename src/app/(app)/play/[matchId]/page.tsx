@@ -10,10 +10,10 @@ export default async function PlayMatchPage({
   const { matchId } = await params;
   const detail = await getMatchDetail(matchId);
 
-  if ("error" in detail) redirect("/discover");
+  if ("error" in detail) redirect("/dashboard");
 
   return (
-    <div className="max-w-2xl mx-auto w-full px-6 py-10">
+    <div className="max-w-2xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-10">
       <MatchView matchId={matchId} detail={detail} />
     </div>
   );

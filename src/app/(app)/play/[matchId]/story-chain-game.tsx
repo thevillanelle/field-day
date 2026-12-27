@@ -19,7 +19,7 @@ export function StoryChainGame({
   matchId: string;
   isPlayer1: boolean;
   partnerFirstName: string;
-  initialTurns: { userId: string; text: string }[];
+  initialTurns: { mine: boolean; text: string }[];
   onComplete: () => void;
 }) {
   const router = useRouter();
@@ -58,14 +58,12 @@ export function StoryChainGame({
 
       <div className="flex flex-col gap-2">
         {initialTurns.length === 0 ? (
-          <p className="text-sm text-[#7a6e65]">Nobody&apos;s written the first line yet.</p>
+          <p className="text-sm text-[#6b6057]">Nobody&apos;s written the first line yet.</p>
         ) : (
           initialTurns.map((turn, i) => {
-            const authoredByPlayer1 = i % 2 === 0;
-            const mine = authoredByPlayer1 === isPlayer1;
             return (
               <p key={i} className="text-sm text-[#2d1a0e]">
-                <span className="font-semibold text-[#3a7d44]">{mine ? "You" : partnerFirstName}: </span>
+                <span className="font-semibold text-[#3a7d44]">{turn.mine ? "You" : partnerFirstName}: </span>
                 {turn.text}
               </p>
             );
@@ -76,6 +74,7 @@ export function StoryChainGame({
       {isMyTurn ? (
         <div className="flex flex-col gap-2">
           <Textarea
+            aria-label="Your line"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={initialTurns.length === 0 ? "Write the first line…" : "Write the next line…"}
@@ -93,7 +92,7 @@ export function StoryChainGame({
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2 text-center">
-          <p className="text-sm text-[#7a6e65]">Waiting for {partnerFirstName} to write the next line…</p>
+          <p className="text-sm text-[#6b6057]">Waiting for {partnerFirstName} to write the next line…</p>
           <Button variant="outline" onClick={() => router.refresh()} className="rounded-full border-[#e0d8ce]">
             Check again
           </Button>

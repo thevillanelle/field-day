@@ -1,42 +1,33 @@
+import { auth } from "@/auth";
+import Link from "next/link";
+import { UserMenu } from "@/components/user-menu";
+import { pageUserId } from "@/lib/session";
+
 export const dynamic = "force-dynamic";
 
-import { auth } from "@/auth";
-import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { UserMenu } from "@/components/user-menu";
+const LINKS = [
+  { href: "/dashboard", label: "Home" },
+  { href: "/discover", label: "Discover" },
+  { href: "/games", label: "Games" },
+];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const userId = await pageUserId();
   const session = await auth();
-  const cookieStore = await cookies();
-  const devBypass =
-    process.env.NEXT_PUBLIC_DEV_BYPASS === "true" &&
-    cookieStore.get("dev_preview")?.value === "1";
-
-  if (!session && !devBypass) redirect("/login");
-
-  const displayName = session?.user?.name ?? "Elle (preview)";
-  const userId = session?.user?.id ?? "dev-preview";
 
   return (
     <div className="min-h-screen bg-[#faf8f3] flex flex-col">
-      <nav className="flex items-center justify-between px-6 py-4 border-b border-[#e0d8ce] bg-white">
-        <Link href="/dashboard" className="text-xl font-bold tracking-tight text-[#2d1a0e]">
+      <nav className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 border-b border-[#e0d8ce] bg-white">
+        <Link href="/dashboard" className="text-lg sm:text-xl font-bold tracking-tight text-[#2d1a0e] whitespace-nowrap">
           Field Day
         </Link>
-        <div className="flex items-center gap-3">
-          <Link href="/discover">
-            <Button variant="ghost" size="sm">Discover</Button>
-          </Link>
-          <Link href="/games">
-            <Button variant="ghost" size="sm">Games</Button>
-          </Link>
-          <Link href="/dashboard">
-            <Button variant="ghost" size="sm">Dashboard</Button>
-          </Link>
-          <div className="w-px h-5 bg-[#e0d8ce]" />
-          <UserMenu name={displayName} userId={userId} />
+        <div className="flex items-center gap-0.5 sm:gap-2">
+          {LINKS.map((l) => (
+            <Link key={l.href} href={l.href} className="rounded-lg px-2 sm:px-3 py-2 text-sm font-medium text-[#2d1a0e] hover:bg-[#f0ece4]">
+              {l.label}
+            </Link>
+          ))}
+          <UserMenu name={session?.user?.name ?? "Player"} userId={userId} />
         </div>
       </nav>
       <main className="flex-1 flex flex-col">{children}</main>

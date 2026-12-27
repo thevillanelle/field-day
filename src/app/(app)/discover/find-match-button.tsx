@@ -4,9 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { findMatch } from "@/app/actions/discover";
-import type { Vertical } from "@/lib/types";
+import type { LiveVertical } from "@/lib/types";
 
-export function FindMatchButton({ vertical, label }: { vertical: Extract<Vertical, "dating" | "friends">; label: string }) {
+export function FindMatchButton({ vertical, label }: { vertical: LiveVertical; label: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +25,7 @@ export function FindMatchButton({ vertical, label }: { vertical: Extract<Vertica
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col items-start sm:items-end gap-2 sm:max-w-56">
       <Button
         onClick={handleClick}
         disabled={pending}
@@ -33,7 +33,7 @@ export function FindMatchButton({ vertical, label }: { vertical: Extract<Vertica
       >
         {pending ? "Finding someone…" : label}
       </Button>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p role="status" className="text-sm text-[#6b6057] sm:text-right">{error}</p>}
     </div>
   );
 }

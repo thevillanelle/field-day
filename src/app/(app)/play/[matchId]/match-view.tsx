@@ -6,157 +6,132 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { SafetyMenu } from "@/components/safety-menu";
+import { VerticalBadge } from "@/components/vertical-badge";
+import { verticalMeta } from "@/lib/verticals";
+import { endMatch, signalPlayAgain, type MatchDetail } from "@/app/actions/match";
 import { ThisOrThatGame } from "./this-or-that-game";
 import { HotTakeGame } from "./hot-take-game";
 import { WavelengthGame } from "./wavelength-game";
 import { StoryChainGame } from "./story-chain-game";
-import { SafetyMenu } from "./safety-menu";
-import { reportExternalGameDone, signalPlayAgain } from "@/app/actions/match";
+import { GameResults } from "./game-results";
 
-// Every native game currently built. Anything native but not listed here
-// (shouldn't happen — GAMES_SEED's four native slugs are all covered) falls
-// back to This or That rather than dead-ending.
-const NATIVE_GAMES_WITH_OWN_COMPONENT = new Set(["this-or-that", "hot-take", "wavelength", "story-chain"]);
-
-interface MatchDetail {
-  match: { suggested_game: string; match_reason: { why: string } };
-  game?: { name: string; description: string; is_native: boolean; external_url: string | null };
-  session: { result: unknown };
-  partner: { firstName: string; avatarUrl: string | null; bio: string | null };
-  isPlayer1: boolean;
-  myDone: boolean;
-  theirDone: boolean;
-  bothDone: boolean;
-  myPlayAgain: boolean;
-  partnerPlayAgain: boolean;
-}
+const PANEL = "rounded-2xl border border-[#e0d8ce] p-6 sm:p-8 flex flex-col items-center gap-3 text-center";
+const PRIMARY = "rounded-full bg-[#3a7d44] hover:bg-[#2e6337] text-white h-10 px-6";
 
 export function MatchView({ matchId, detail }: { matchId: string; detail: MatchDetail }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const { game, partner, myDone, theirDone, bothDone, myPlayAgain, partnerPlayAgain } = detail;
+  const [error, setError] = useState<string | null>(null);
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const { partner, vertical, slug, gameName, over, myDone, bothDone, myPlayAgain, partnerPlayAgain } = detail;
+  const noun = verticalMeta(vertical).partnerNoun;
 
-  const isNative = game?.is_native ?? false;
-  const suggestedGame = detail.match.suggested_game;
-  const showThisOrThatFallback = isNative && !NATIVE_GAMES_WITH_OWN_COMPONENT.has(suggestedGame);
-
-  async function handleExternalDone() {
+  async function run(action: () => Promise<{ error?: string }>, then: () => void) {
     setPending(true);
-    await reportExternalGameDone(matchId);
+    setError(null);
+    const result = await action();
     setPending(false);
-    router.refresh();
+    if (result.error) setError(result.error);
+    else then();
   }
+  const refresh = () => router.refresh();
+  const end = () => run(() => endMatch(matchId), () => router.push("/discover"));
 
-  async function handlePlayAgain() {
-    setPending(true);
-    await signalPlayAgain(matchId);
-    setPending(false);
-    router.refresh();
+  function game() {
+    const shared = { matchId, vertical, onComplete: refresh };
+    if (slug === "hot-take") return <HotTakeGame {...shared} />;
+    if (slug === "wavelength") return <WavelengthGame {...shared} />;
+    if (slug === "story-chain") {
+      return (
+        <StoryChainGame matchId={matchId} isPlayer1={detail.isPlayer1} partnerFirstName={partner.firstName} initialTurns={detail.turns} onComplete={refresh} />
+      );
+    }
+    return <ThisOrThatGame {...shared} />;
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <Card className="rounded-2xl border border-[#e0d8ce] p-6 flex flex-row items-center gap-4">
+      <Card className="rounded-2xl border border-[#e0d8ce] p-6 flex flex-row items-start gap-4">
         <Avatar size="lg">
-          {partner.avatarUrl && <AvatarImage src={partner.avatarUrl} alt={partner.firstName} />}
+          {partner.avatarUrl && <AvatarImage src={partner.avatarUrl} alt="" />}
           <AvatarFallback>{partner.firstName.charAt(0)}</AvatarFallback>
         </Avatar>
-        <div>
+        <div className="flex flex-col items-start gap-1.5 min-w-0">
+          <VerticalBadge vertical={vertical} />
           <p className="font-bold text-[#2d1a0e]">{partner.firstName}</p>
-          {partner.bio && <p className="text-sm text-[#7a6e65] line-clamp-2">{partner.bio}</p>}
+          {partner.headline && <p className="text-sm font-medium text-[#2d1a0e]">{partner.headline}</p>}
+          {partner.bio && <p className="text-sm text-[#6b6057]">{partner.bio}</p>}
+          {partner.interests.length > 0 && <p className="text-xs text-[#6b6057]">Into {partner.interests.join(", ")}</p>}
         </div>
       </Card>
 
-      <SafetyMenu matchId={matchId} partnerFirstName={partner.firstName} />
-
       <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-[#3a7d44] mb-1">
-          Your game
-        </p>
-        <h1 className="text-xl font-bold text-[#2d1a0e]">{game?.name ?? detail.match.suggested_game}</h1>
-        <p className="text-sm text-[#7a6e65] mt-1">{detail.match.match_reason.why}</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-[#3a7d44] mb-1">Your game</p>
+        <h1 className="text-xl font-bold text-[#2d1a0e]">{gameName}</h1>
+        <p className="text-sm text-[#6b6057] mt-1">{detail.why}</p>
       </div>
 
       {bothDone ? (
-        <Card className="rounded-2xl border border-[#e0d8ce] p-8 flex flex-col items-center gap-3 text-center">
-          <div className="text-3xl">🎉</div>
-          <p className="font-bold text-[#2d1a0e]">You both finished {game?.name ?? "the game"}!</p>
-          {myPlayAgain && partnerPlayAgain ? (
-            <>
-              <p className="text-sm text-[#7a6e65]">You both want a second round.</p>
-              <Link href={`/live/${matchId}`}>
-                <Button className="rounded-full bg-[#3a7d44] hover:bg-[#2e6337] text-white mt-2">
-                  Go live →
-                </Button>
-              </Link>
-            </>
-          ) : myPlayAgain ? (
-            <p className="text-sm text-[#7a6e65]">Waiting to see if {partner.firstName} wants a rematch.</p>
-          ) : (
-            <Button
-              onClick={handlePlayAgain}
-              disabled={pending}
-              className="rounded-full bg-[#3a7d44] hover:bg-[#2e6337] text-white mt-2"
-            >
-              Play again with {partner.firstName}?
-            </Button>
-          )}
-          <Link href={`/field-notes/${matchId}`} className="text-sm text-[#3a7d44] underline underline-offset-2 mt-1">
-            Leave a field note →
-          </Link>
+        <>
+          <GameResults detail={detail} />
+          <Card className={PANEL}>
+            {myPlayAgain && partnerPlayAgain ? (
+              <>
+                <p className="font-bold text-[#2d1a0e]">You&apos;re connected! You both want another round.</p>
+                <Link href={`/live/${matchId}`}><Button className={PRIMARY}>Play live</Button></Link>
+              </>
+            ) : myPlayAgain ? (
+              <p className="text-sm text-[#6b6057]">We&apos;ll connect you if {partner.firstName} wants another round too.</p>
+            ) : (
+              <>
+                <p className="font-bold text-[#2d1a0e]">Want another round with {partner.firstName}?</p>
+                <p className="text-sm text-[#6b6057]">If you both say yes, you&apos;re connected and can play live.</p>
+                <Button onClick={() => run(() => signalPlayAgain(matchId), refresh)} disabled={pending} className={PRIMARY}>Yes, play again</Button>
+              </>
+            )}
+            <Link href={`/field-notes/${matchId}`} className="text-sm text-[#3a7d44] underline underline-offset-2 mt-1">
+              Leave {partner.firstName} a field note
+            </Link>
+          </Card>
+        </>
+      ) : over ? (
+        <Card className={PANEL}>
+          <p className="font-bold text-[#2d1a0e]">This match has ended</p>
+          <p className="text-sm text-[#6b6057]">No hard feelings. It&apos;s just a game.</p>
         </Card>
       ) : myDone ? (
-        <Card className="rounded-2xl border border-[#e0d8ce] p-8 flex flex-col items-center gap-3 text-center">
-          <div className="text-3xl">⏳</div>
+        <Card className={PANEL}>
+          <div className="text-3xl" aria-hidden>⏳</div>
           <p className="font-bold text-[#2d1a0e]">You&apos;re done!</p>
-          <p className="text-sm text-[#7a6e65]">Waiting on {partner.firstName} to finish.</p>
-          <Button variant="outline" onClick={() => router.refresh()} className="rounded-full border-[#e0d8ce] mt-2">
-            Check again
-          </Button>
+          <p className="text-sm text-[#6b6057]">You&apos;ll see how you compare once {partner.firstName} plays.</p>
+          <Button variant="outline" onClick={refresh} className="rounded-full border-[#e0d8ce] h-10 px-6">Check again</Button>
         </Card>
-      ) : suggestedGame === "this-or-that" ? (
-        <ThisOrThatGame matchId={matchId} onComplete={() => router.refresh()} />
-      ) : suggestedGame === "hot-take" ? (
-        <HotTakeGame matchId={matchId} onComplete={() => router.refresh()} />
-      ) : suggestedGame === "wavelength" ? (
-        <WavelengthGame matchId={matchId} onComplete={() => router.refresh()} />
-      ) : suggestedGame === "story-chain" ? (
-        <StoryChainGame
-          matchId={matchId}
-          isPlayer1={detail.isPlayer1}
-          partnerFirstName={partner.firstName}
-          initialTurns={
-            ((detail.session.result as { turns?: { userId: string; text: string }[] } | null)?.turns) ?? []
-          }
-          onComplete={() => router.refresh()}
-        />
-      ) : showThisOrThatFallback ? (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-[#7a6e65]">
-            {game?.name ?? "This game"} is still in the workshop — playing This or That instead, just as good.
+      ) : (
+        game()
+      )}
+
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+
+      {over ? (
+        <Link href="/discover" className="self-center"><Button className={PRIMARY}>Meet a new {noun}</Button></Link>
+      ) : confirmEnd ? (
+        <div className="flex flex-col gap-2 text-sm">
+          <p className="text-[#2d1a0e]">
+            {bothDone ? "End this match and find someone new? Your notes stay." : `End this match? The game closes for ${partner.firstName} too, and you won't be matched again.`}
           </p>
-          <ThisOrThatGame matchId={matchId} onComplete={() => router.refresh()} />
+          <div className="flex gap-2">
+            <Button size="sm" disabled={pending} onClick={end} className="rounded-full">Yes, end it</Button>
+            <Button size="sm" variant="outline" onClick={() => setConfirmEnd(false)} className="rounded-full border-[#e0d8ce]">Keep playing</Button>
+          </div>
         </div>
       ) : (
-        <Card className="rounded-2xl border border-[#e0d8ce] p-8 flex flex-col items-center gap-4 text-center">
-          <p className="text-sm text-[#7a6e65]">{game?.description}</p>
-          {game?.external_url && (
-            <a href={game.external_url} target="_blank" rel="noopener noreferrer">
-              <Button className="rounded-full bg-[#3a7d44] hover:bg-[#2e6337] text-white">
-                Open {game.name} →
-              </Button>
-            </a>
-          )}
-          <Button
-            variant="outline"
-            onClick={handleExternalDone}
-            disabled={pending}
-            className="rounded-full border-[#e0d8ce]"
-          >
-            {theirDone ? "I finished too" : "I finished — log it"}
-          </Button>
-        </Card>
+        <button type="button" onClick={() => setConfirmEnd(true)} className="self-start text-sm text-[#6b6057] underline underline-offset-2 hover:text-[#2d1a0e]">
+          End this match and meet someone new
+        </button>
       )}
+
+      <SafetyMenu matchId={matchId} partnerFirstName={partner.firstName} />
     </div>
   );
 }

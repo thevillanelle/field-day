@@ -8,7 +8,7 @@ export default function TermsPage() {
           ← Field Day
         </Link>
         <h1 className="text-2xl font-bold text-[#2d1a0e]">Terms of Service</h1>
-        <p className="text-sm text-[#7a6e65]">Last updated: this is an early build — expect changes.</p>
+        <p className="text-sm text-[#6b6057]">Last updated: this is an early build — expect changes.</p>
 
         <div className="flex flex-col gap-4 text-sm text-[#2d1a0e] leading-relaxed">
           <section>

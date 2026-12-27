@@ -3,78 +3,49 @@
 import { auth } from "@/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isAdminEmail } from "@/lib/admin";
-import type { DbMatch, DbReport } from "@/lib/types";
+import { getMatchAccess } from "@/lib/match-access";
+import { REPORT_REASONS, REPORT_STATUSES } from "@/lib/report-options";
+import type { DbFieldNote, DbReport } from "@/lib/types";
 
-async function requireUserId(): Promise<string> {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error("Not signed in");
-  return session.user.id;
-}
+type Access = NonNullable<Awaited<ReturnType<typeof getMatchAccess>>>;
+const GONE = "This match isn't available anymore.";
+const RETRY = "That didn't save. Try again.";
 
-async function requireParticipant(matchId: string) {
-  const userId = await requireUserId();
-  const supabase = createAdminClient();
-
-  const { data: match } = await supabase
-    .from("matches")
-    .select("*")
-    .eq("id", matchId)
-    .single<DbMatch>();
-
-  if (!match || (match.player_1_id !== userId && match.player_2_id !== userId)) {
-    throw new Error("Not part of this match");
-  }
-
-  const otherUserId = match.player_1_id === userId ? match.player_2_id : match.player_1_id;
-  return { supabase, userId, match, otherUserId };
-}
-
-async function blockPair(
-  supabase: ReturnType<typeof createAdminClient>,
-  blockerId: string,
-  blockedId: string,
-  matchId: string
-) {
-  await supabase
+async function blockPair({ supabase, userId, otherUserId }: Access) {
+  const { error } = await supabase
     .from("blocks")
-    .upsert({ blocker_id: blockerId, blocked_id: blockedId }, { onConflict: "blocker_id,blocked_id" });
+    .upsert({ blocker_id: userId, blocked_id: otherUserId }, { onConflict: "blocker_id,blocked_id" });
+  if (error) return { error: RETRY };
 
-  // A block ends any active match between the two of them — no more
-  // interaction, no more field notes, no live session.
-  await supabase.from("matches").update({ status: "expired" }).eq("id", matchId).eq("status", "active");
+  // Ends every active match between the two, in any vertical, and drops the
+  // connection. getMatchAccess keeps both out of old matches and notes.
+  const pair = [userId, otherUserId];
+  await Promise.all([
+    supabase.from("matches").update({ status: "expired" }).in("player_1_id", pair).in("player_2_id", pair).eq("status", "active"),
+    supabase.from("connections").delete().in("user_1_id", pair).in("user_2_id", pair),
+  ]);
+  return { success: true };
 }
 
-export async function reportUser(
-  matchId: string,
-  reason: string,
-  details: string,
-  alsoBlock: boolean
-) {
-  if (!reason.trim()) return { error: "Choose a reason." };
+export async function reportUser(matchId: string, reason: string, details: string, alsoBlock: boolean) {
+  if (!REPORT_REASONS.includes(reason)) return { error: "Choose a reason." };
+  const access = await getMatchAccess(matchId);
+  if (!access) return { error: GONE };
 
-  const { supabase, userId, otherUserId } = await requireParticipant(matchId);
-
-  const { error } = await supabase.from("reports").insert({
-    reporter_id: userId,
-    reported_user_id: otherUserId,
+  const { error } = await access.supabase.from("reports").insert({
+    reporter_id: access.userId,
+    reported_user_id: access.otherUserId,
     match_id: matchId,
     reason,
-    details: details.trim() || null,
+    details: details.trim().slice(0, 1000) || null,
   });
-
-  if (error) return { error: error.message };
-
-  if (alsoBlock) {
-    await blockPair(supabase, userId, otherUserId, matchId);
-  }
-
-  return { success: true };
+  if (error) return { error: RETRY };
+  return alsoBlock ? blockPair(access) : { success: true };
 }
 
 export async function blockUserFromMatch(matchId: string) {
-  const { supabase, userId, otherUserId } = await requireParticipant(matchId);
-  await blockPair(supabase, userId, otherUserId, matchId);
-  return { success: true };
+  const access = await getMatchAccess(matchId);
+  return access ? blockPair(access) : { error: GONE };
 }
 
 // ─── Admin ──────────────────────────────────────────────────────────────
@@ -85,7 +56,7 @@ async function requireAdmin() {
   return createAdminClient();
 }
 
-export async function listOpenReports() {
+export async function listReports() {
   const supabase = await requireAdmin();
 
   const { data: reports } = await supabase
@@ -96,20 +67,44 @@ export async function listOpenReports() {
 
   if (!reports || reports.length === 0) return [];
 
-  const userIds = [...new Set(reports.flatMap((r) => [r.reporter_id, r.reported_user_id]))];
+  const userIds = [...new Set(reports.flatMap((r) => [r.reporter_id, r.reported_user_id]).filter((id) => id !== null))];
   const { data: users } = await supabase.from("users").select("id, name, email").in("id", userIds);
   const userById = new Map((users ?? []).map((u) => [u.id, u]));
 
   return reports.map((r) => ({
     ...r,
-    reporter: userById.get(r.reporter_id) ?? null,
-    reportedUser: userById.get(r.reported_user_id) ?? null,
+    reporter: userById.get(r.reporter_id ?? "") ?? null,
+    reportedUser: userById.get(r.reported_user_id ?? "") ?? null,
   }));
 }
 
 export async function updateReportStatus(reportId: string, status: string) {
   const supabase = await requireAdmin();
+  if (!REPORT_STATUSES.includes(status)) return { error: "Unknown status." };
   const { error } = await supabase.from("reports").update({ status }).eq("id", reportId);
   if (error) return { error: error.message };
   return { success: true };
+}
+
+// Notes that looked like they shared contact details, newest first.
+export async function listFlaggedNotes() {
+  const supabase = await requireAdmin();
+  const { data } = await supabase
+    .from("field_notes")
+    .select("*")
+    .neq("flags", "{}")
+    .order("created_at", { ascending: false })
+    .limit(50)
+    .returns<DbFieldNote[]>();
+  if (!data?.length) return [];
+
+  const { data: users } = await supabase.from("users").select("id, name").in("id", [...new Set(data.map((n) => n.from_user_id))]);
+  const nameById = new Map((users ?? []).map((u) => [u.id, u.name as string]));
+  return data.map((n) => ({
+    id: n.id,
+    from: nameById.get(n.from_user_id) ?? "Unknown",
+    text: String(n.content?.text ?? ""),
+    flags: n.flags,
+    createdAt: n.created_at,
+  }));
 }

@@ -5,13 +5,17 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Suspense } from "react";
+import { isLiveVertical, verticalMeta } from "@/lib/verticals";
 
-const DEV_BYPASS = process.env.NEXT_PUBLIC_DEV_BYPASS === "true";
+const DEV_SIGN_IN = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_DEV_BYPASS === "true";
+const TEST_PLAYERS = ["new", "friend1", "friend2", "biz1", "biz2", "dating1", "dating2", "admin"];
 
 function LoginForm() {
   const params = useSearchParams();
-  const callbackUrl = params.get("callbackUrl") ?? "/dashboard";
-  const vertical = params.get("vertical");
+  const requested = params.get("vertical");
+  const vertical = isLiveVertical(requested) ? verticalMeta(requested) : null;
+  const callbackUrl = vertical ? `/onboarding/vertical?vertical=${vertical.id}` : (params.get("callbackUrl") ?? "/dashboard");
+  const failed = params.get("error");
 
   const handleGoogleSignIn = () => {
     signIn("google", { callbackUrl });
@@ -23,9 +27,9 @@ function LoginForm() {
         {/* Logo */}
         <div className="text-center">
           <h1 className="text-3xl font-bold text-[#2d1a0e]">Field Day</h1>
-          <p className="text-[#7a6e65] mt-2 text-sm">
+          <p className="text-[#6b6057] mt-2 text-sm">
             {vertical
-              ? `Signing in for the ${vertical} field →`
+              ? `${vertical.emoji} ${vertical.label}. ${vertical.tagline}`
               : "Play first. Connect after."}
           </p>
         </div>
@@ -35,6 +39,11 @@ function LoginForm() {
           <p className="text-[#2d1a0e] font-medium text-center">
             Sign in to play
           </p>
+          {failed && (
+            <p role="alert" className="text-sm text-red-700 text-center">
+              We couldn&apos;t sign you in. Try again in a moment.
+            </p>
+          )}
           <Button
             onClick={handleGoogleSignIn}
             variant="outline"
@@ -48,7 +57,7 @@ function LoginForm() {
             </svg>
             Continue with Google
           </Button>
-          <p className="text-xs text-center text-[#7a6e65]">
+          <p className="text-xs text-center text-[#6b6057]">
             By signing in you agree to our{" "}
             <Link href="/terms" className="underline underline-offset-2 hover:text-[#2d1a0e]">
               Terms
@@ -61,13 +70,13 @@ function LoginForm() {
           </p>
         </div>
 
-        {DEV_BYPASS && (
-          <a
-            href="/api/dev-preview"
-            className="text-xs text-[#b0a89f] underline underline-offset-2 hover:text-[#7a6e65] transition-colors"
-          >
-            Preview the app without signing in →
-          </a>
+        {DEV_SIGN_IN && (
+          <div className="text-xs text-[#6b6057] flex flex-wrap justify-center gap-x-3 gap-y-1">
+            Test players (local only):
+            {TEST_PLAYERS.map((p) => (
+              <a key={p} href={`/api/dev-preview?as=${p}@fieldday.test`} className="underline underline-offset-2">{p}</a>
+            ))}
+          </div>
         )}
       </div>
     </div>

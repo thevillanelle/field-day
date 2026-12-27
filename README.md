@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Field Day
 
-## Getting Started
+The first meet is a game. Field Day matches two people, gives them a short game to play on their own time, then lets them decide if there's a second round.
 
-First, run the development server:
+Three fields, joined separately: **Friends**, **Biz** and **Dating**. They are defined in `src/lib/verticals.ts`. The launch bar is in [RUBRIC.md](RUBRIC.md).
+
+## Run it locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev:local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+This starts the app on http://localhost:3000 with a throwaway in-memory database, built from the real migrations and filled with test players. It never touches a real database, and it needs no keys. The login page lists the test players. Data lasts until you stop it.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Check it
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
 
-## Learn More
+## Go live
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Create a Supabase project and run every file in `supabase/migrations` in order.
+2. Create a Google OAuth client with the redirect `https://<your-domain>/api/auth/callback/google`.
+3. Set every variable in `.env.example` in Vercel, for Production. Leave `NEXT_PUBLIC_DEV_BYPASS` out.
+4. Merge to `main`. Vercel deploys it.

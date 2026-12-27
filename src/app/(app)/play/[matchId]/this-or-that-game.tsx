@@ -2,41 +2,48 @@
 
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { THIS_OR_THAT_PROMPTS } from "@/lib/this-or-that";
+import { thisOrThatPrompts } from "@/lib/this-or-that";
 import { submitGameAnswers } from "@/app/actions/match";
+import type { Vertical } from "@/lib/types";
 
 export function ThisOrThatGame({
   matchId,
+  vertical,
   onComplete,
 }: {
   matchId: string;
+  vertical: Vertical;
   onComplete: () => void;
 }) {
+  const prompts = thisOrThatPrompts(vertical);
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, "a" | "b">>({});
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const prompt = THIS_OR_THAT_PROMPTS[step];
+  const prompt = prompts[step];
 
   async function pick(choice: "a" | "b") {
     const next = { ...answers, [prompt.id]: choice };
     setAnswers(next);
 
-    if (step < THIS_OR_THAT_PROMPTS.length - 1) {
+    if (step < prompts.length - 1) {
       setStep(step + 1);
       return;
     }
 
     setSubmitting(true);
-    await submitGameAnswers(matchId, next);
+    setError(null);
+    const res = await submitGameAnswers(matchId, next);
     setSubmitting(false);
-    onComplete();
+    if (res.error) setError(res.error);
+    else onComplete();
   }
 
   return (
     <Card className="rounded-2xl border border-[#e0d8ce] p-8 gap-5">
       <p className="text-xs font-semibold uppercase tracking-widest text-[#3a7d44]">
-        This or That · {step + 1} of {THIS_OR_THAT_PROMPTS.length}
+        This or That · {step + 1} of {prompts.length}
       </p>
       <div className="grid grid-cols-2 gap-3">
         <button
@@ -56,6 +63,7 @@ export function ThisOrThatGame({
           {prompt.b}
         </button>
       </div>
+      {error && <p role="alert" className="text-sm text-red-700 text-center">{error}</p>}
     </Card>
   );
 }

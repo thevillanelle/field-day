@@ -1,58 +1,41 @@
 "use server";
 
-import { auth } from "@/auth";
-import { createAdminClient } from "@/lib/supabase/admin";
-import type { DbMatch, DbFieldNote } from "@/lib/types";
+import { detectContactInfo } from "@/lib/contact-info";
+import { firstName, getMatchAccess } from "@/lib/match-access";
+import type { DbFieldNote } from "@/lib/types";
 
-async function requireUserId(): Promise<string> {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error("Not signed in");
-  return session.user.id;
-}
+const LOCKED = "Finish the game together to unlock field notes.";
 
-async function requireParticipant(matchId: string) {
-  const userId = await requireUserId();
-  const supabase = createAdminClient();
-
-  const { data: match } = await supabase
-    .from("matches")
-    .select("*")
-    .eq("id", matchId)
-    .single<DbMatch>();
-
-  if (!match || (match.player_1_id !== userId && match.player_2_id !== userId)) {
-    throw new Error("Not part of this match");
-  }
-
-  const otherUserId = match.player_1_id === userId ? match.player_2_id : match.player_1_id;
-  return { supabase, userId, otherUserId };
+// Play first, connect after: notes open once the pair's game is complete,
+// and close for good if either blocks the other.
+async function getNotesAccess(matchId: string) {
+  const access = await getMatchAccess(matchId);
+  if (!access || access.blocked) return null;
+  const { data: session } = await access.supabase.from("game_sessions").select("status").eq("match_id", matchId).maybeSingle();
+  return session?.status === "complete" ? access : null;
 }
 
 export async function getFieldNotes(matchId: string) {
-  const { supabase, userId, otherUserId } = await requireParticipant(matchId);
+  const access = await getNotesAccess(matchId);
+  if (!access) return { error: LOCKED };
+  const { supabase, userId, otherUserId } = access;
 
   const [{ data: notes }, { data: partner }] = await Promise.all([
-    supabase
-      .from("field_notes")
-      .select("*")
-      .eq("match_id", matchId)
-      .order("created_at", { ascending: true })
-      .returns<DbFieldNote[]>(),
-    supabase.from("users").select("name").eq("id", otherUserId).single(),
+    supabase.from("field_notes").select("*").eq("match_id", matchId).order("created_at", { ascending: true }).returns<DbFieldNote[]>(),
+    supabase.from("users").select("name").eq("id", otherUserId).maybeSingle(),
   ]);
 
   // Mark anything sent to me as read now that I've opened the thread.
-  await supabase
-    .from("field_notes")
-    .update({ is_read: true })
-    .eq("match_id", matchId)
-    .eq("to_user_id", userId)
-    .eq("is_read", false);
+  await supabase.from("field_notes").update({ is_read: true }).eq("match_id", matchId).eq("to_user_id", userId).eq("is_read", false);
 
   return {
-    userId,
-    partnerFirstName: partner?.name?.split(" ")[0] ?? "Your match",
-    notes: notes ?? [],
+    partnerFirstName: firstName(partner?.name),
+    notes: (notes ?? []).map((n) => ({
+      id: n.id,
+      mine: n.from_user_id === userId,
+      text: typeof n.content?.text === "string" ? n.content.text : "",
+      flagged: n.flags.length > 0,
+    })),
   };
 }
 
@@ -61,16 +44,16 @@ export async function sendFieldNote(matchId: string, text: string) {
   if (!trimmed) return { error: "Note can't be empty." };
   if (trimmed.length > 500) return { error: "Keep it under 500 characters." };
 
-  const { supabase, userId, otherUserId } = await requireParticipant(matchId);
+  const access = await getNotesAccess(matchId);
+  if (!access) return { error: LOCKED };
 
-  const { error } = await supabase.from("field_notes").insert({
+  const { error } = await access.supabase.from("field_notes").insert({
     match_id: matchId,
-    from_user_id: userId,
-    to_user_id: otherUserId,
+    from_user_id: access.userId,
+    to_user_id: access.otherUserId,
     type: "message",
     content: { text: trimmed },
+    flags: detectContactInfo(trimmed),
   });
-
-  if (error) return { error: error.message };
-  return { success: true };
+  return error ? { error: "That didn't send. Try again." } : { success: true };
 }

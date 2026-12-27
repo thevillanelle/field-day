@@ -1,6 +1,6 @@
 import type { DbGame, Vertical, VibeType } from "./types";
 
-// Seeded into the games table via supabase/seeds/games.sql
+// The catalog lives in code; the games table is not read by the app.
 // is_native = true means the game runs inside Field Day
 // is_native = false means we link out to an external URL
 
@@ -16,7 +16,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 20,
     is_native: true,
     external_url: null,
-    compatible_verticals: ["dating", "school", "friends", "work"] as Vertical[],
+    compatible_verticals: ["friends", "biz", "dating"] as Vertical[],
     vibe_tags: ["explorer", "creator", "wanderer"] as VibeType[],
   },
   {
@@ -29,7 +29,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 10,
     is_native: true,
     external_url: null,
-    compatible_verticals: ["dating", "school", "friends", "work"] as Vertical[],
+    compatible_verticals: ["friends", "biz", "dating"] as Vertical[],
     vibe_tags: ["challenger", "creator"] as VibeType[],
   },
   {
@@ -42,20 +42,20 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 8,
     is_native: true,
     external_url: null,
-    compatible_verticals: ["dating", "school", "friends", "work"] as Vertical[],
+    compatible_verticals: ["friends", "biz", "dating"] as Vertical[],
     vibe_tags: ["wanderer", "explorer"] as VibeType[],
   },
   {
     slug: "story-chain",
     name: "Story Chain",
     description:
-      "You write the first sentence. They write the next. 8 turns. See what story you build together.",
+      "One of you writes the first line, the other writes the next. 8 turns. See what story you build together.",
     type: "storytelling",
     duration_min: 10,
     duration_max: 30,
     is_native: true,
     external_url: null,
-    compatible_verticals: ["dating", "school", "friends"] as Vertical[],
+    compatible_verticals: ["friends", "dating"] as Vertical[],
     vibe_tags: ["creator", "wanderer"] as VibeType[],
   },
 
@@ -69,7 +69,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 8,
     is_native: false,
     external_url: "https://www.nytimes.com/games/wordle/index.html",
-    compatible_verticals: ["dating", "school", "friends", "work"] as Vertical[],
+    compatible_verticals: ["friends", "biz", "dating"] as Vertical[],
     vibe_tags: ["explorer", "wanderer"] as VibeType[],
   },
   {
@@ -81,7 +81,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 15,
     is_native: false,
     external_url: "https://www.nytimes.com/games/connections",
-    compatible_verticals: ["dating", "school", "friends", "work"] as Vertical[],
+    compatible_verticals: ["friends", "biz", "dating"] as Vertical[],
     vibe_tags: ["creator", "wanderer"] as VibeType[],
   },
   {
@@ -93,7 +93,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 8,
     is_native: false,
     external_url: "https://worldle.teuteuf.fr/",
-    compatible_verticals: ["dating", "school", "friends"] as Vertical[],
+    compatible_verticals: ["friends", "dating"] as Vertical[],
     vibe_tags: ["explorer", "wanderer"] as VibeType[],
   },
   {
@@ -105,7 +105,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 8,
     is_native: false,
     external_url: "https://framed.wtf/",
-    compatible_verticals: ["dating", "friends"] as Vertical[],
+    compatible_verticals: ["friends", "dating"] as Vertical[],
     vibe_tags: ["creator", "wanderer"] as VibeType[],
   },
   {
@@ -117,7 +117,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 8,
     is_native: false,
     external_url: "https://www.spotify.com/heardle/",
-    compatible_verticals: ["dating", "friends", "school"] as Vertical[],
+    compatible_verticals: ["friends", "dating"] as Vertical[],
     vibe_tags: ["creator", "explorer"] as VibeType[],
   },
   {
@@ -129,7 +129,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 10,
     is_native: false,
     external_url: "https://play.typeracer.com/",
-    compatible_verticals: ["dating", "school", "friends", "work"] as Vertical[],
+    compatible_verticals: ["friends", "biz", "dating"] as Vertical[],
     vibe_tags: ["challenger", "explorer"] as VibeType[],
   },
   {
@@ -141,7 +141,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 60,
     is_native: false,
     external_url: "https://lichess.org/",
-    compatible_verticals: ["dating", "friends", "work"] as Vertical[],
+    compatible_verticals: ["friends", "biz", "dating"] as Vertical[],
     vibe_tags: ["challenger", "explorer"] as VibeType[],
   },
   {
@@ -153,7 +153,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 5,
     is_native: false,
     external_url: "https://keymash.io/",
-    compatible_verticals: ["school", "friends"] as Vertical[],
+    compatible_verticals: ["friends"] as Vertical[],
     vibe_tags: ["challenger", "wanderer"] as VibeType[],
   },
   {
@@ -165,7 +165,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 40,
     is_native: false,
     external_url: "https://garticphone.com/",
-    compatible_verticals: ["dating", "school", "friends"] as Vertical[],
+    compatible_verticals: ["friends", "dating"] as Vertical[],
     vibe_tags: ["creator", "wanderer"] as VibeType[],
   },
   {
@@ -177,7 +177,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 30,
     is_native: false,
     external_url: "https://skribbl.io/",
-    compatible_verticals: ["school", "friends"] as Vertical[],
+    compatible_verticals: ["friends"] as Vertical[],
     vibe_tags: ["creator", "wanderer"] as VibeType[],
   },
   {
@@ -190,7 +190,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 40,
     is_native: false,
     external_url: "https://codenames.game/",
-    compatible_verticals: ["dating", "friends", "work"] as Vertical[],
+    compatible_verticals: ["friends", "biz", "dating"] as Vertical[],
     vibe_tags: ["challenger", "creator"] as VibeType[],
   },
   {
@@ -202,7 +202,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 30,
     is_native: false,
     external_url: "https://semantle.com/",
-    compatible_verticals: ["dating", "school", "friends"] as Vertical[],
+    compatible_verticals: ["friends", "dating"] as Vertical[],
     vibe_tags: ["explorer", "creator"] as VibeType[],
   },
   {
@@ -214,7 +214,7 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 20,
     is_native: false,
     external_url: "https://openguessr.com/",
-    compatible_verticals: ["dating", "school", "friends"] as Vertical[],
+    compatible_verticals: ["friends", "dating"] as Vertical[],
     vibe_tags: ["explorer", "challenger"] as VibeType[],
   },
   {
@@ -226,26 +226,12 @@ export const GAMES_SEED: Omit<DbGame, "id">[] = [
     duration_max: 30,
     is_native: false,
     external_url: "https://www.battleship-game.org/",
-    compatible_verticals: ["school", "friends", "work"] as Vertical[],
+    compatible_verticals: ["friends", "biz"] as Vertical[],
     vibe_tags: ["challenger", "wanderer"] as VibeType[],
   },
 ];
 
-// Game slugs that require async-only (can't be played live easily)
-export const ASYNC_ONLY_GAMES = new Set([
-  "wordle",
-  "connections",
-  "worldle",
-  "framed",
-  "heardle",
-  "semantle",
-]);
-
 // Games unsuitable for short sessions (>15 min)
-export const LONG_GAMES = new Set([
-  "lichess",
-  "gartic-phone",
-  "codenames",
-  "story-chain",
-  "battleship",
-]);
+export const LONG_GAMES = new Set(["lichess", "gartic-phone", "codenames", "story-chain", "battleship"]);
+
+export const GAME_BY_SLUG = new Map(GAMES_SEED.map((g) => [g.slug, g]));

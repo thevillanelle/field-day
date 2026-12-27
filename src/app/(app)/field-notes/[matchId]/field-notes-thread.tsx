@@ -6,19 +6,11 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { sendFieldNote } from "@/app/actions/field-notes";
-import type { DbFieldNote } from "@/lib/types";
+import { SafetyMenu } from "@/components/safety-menu";
 
 interface Detail {
-  userId: string;
   partnerFirstName: string;
-  notes: DbFieldNote[];
-}
-
-function noteText(note: DbFieldNote): string {
-  if (note.type === "message" && typeof note.content?.text === "string") {
-    return note.content.text;
-  }
-  return "(untitled note)";
+  notes: { id: string; mine: boolean; text: string; flagged: boolean }[];
 }
 
 export function FieldNotesThread({ matchId, initial }: { matchId: string; initial: Detail }) {
@@ -54,24 +46,29 @@ export function FieldNotesThread({ matchId, initial }: { matchId: string; initia
       <div className="flex flex-col gap-3">
         {initial.notes.length === 0 ? (
           <Card className="rounded-2xl border-dashed border-2 border-[#e0d8ce] p-8 text-center">
-            <p className="text-sm text-[#7a6e65]">
+            <p className="text-sm text-[#6b6057]">
               No notes yet — leave {initial.partnerFirstName} something.
             </p>
           </Card>
         ) : (
           initial.notes.map((note) => {
-            const mine = note.from_user_id === initial.userId;
+            const { mine } = note;
             return (
-              <div key={note.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+              <div key={note.id} className={`flex flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
                 <div
-                  className={`rounded-2xl px-4 py-2.5 max-w-[80%] text-sm ${
+                  className={`rounded-2xl px-4 py-2.5 max-w-[80%] text-sm whitespace-pre-wrap break-words ${
                     mine
                       ? "bg-[#3a7d44] text-white"
                       : "bg-white border border-[#e0d8ce] text-[#2d1a0e]"
                   }`}
                 >
-                  {noteText(note)}
+                  {note.text}
                 </div>
+                {note.flagged && !mine && (
+                  <p className="text-xs text-[#6b6057] max-w-[80%]">
+                    This looks like contact details. Only move off Field Day if you want to, and never send money.
+                  </p>
+                )}
               </div>
             );
           })
@@ -80,6 +77,7 @@ export function FieldNotesThread({ matchId, initial }: { matchId: string; initia
 
       <Card className="rounded-2xl border border-[#e0d8ce] p-4 gap-3">
         <Textarea
+          aria-label="Your note"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={`Leave a note for ${initial.partnerFirstName}…`}
@@ -95,6 +93,8 @@ export function FieldNotesThread({ matchId, initial }: { matchId: string; initia
           {pending ? "Sending…" : "Send"}
         </Button>
       </Card>
+
+      <SafetyMenu matchId={matchId} partnerFirstName={initial.partnerFirstName} />
     </div>
   );
 }

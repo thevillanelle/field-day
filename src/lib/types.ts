@@ -1,4 +1,7 @@
-export type Vertical = "dating" | "school" | "friends" | "work";
+// Everything the app offers. The database enum also still holds "school", which
+// was planned once and is not offered.
+export type LiveVertical = "friends" | "biz" | "dating";
+export type Vertical = LiveVertical;
 
 export type EnrollmentStatus = "active" | "waitlist";
 
@@ -106,6 +109,7 @@ export interface DbFieldNote {
   to_user_id: string;
   type: FieldNoteType;
   content: Record<string, unknown>;
+  flags: string[];
   is_read: boolean;
   created_at: string;
 }
@@ -149,19 +153,17 @@ export interface DbGameSession {
   completed_at: string | null;
 }
 
-export interface DbSchoolProfile {
+export interface DbBizProfile {
   user_id: string;
-  school_name: string;
-  major: string | null;
-  year: "freshman" | "sophomore" | "junior" | "senior" | "grad" | null;
-  campus: string | null;
-  verified_at: string;
+  headline: string;
+  industry: string;
+  company: string | null;
 }
 
 export interface DbReport {
   id: string;
-  reporter_id: string;
-  reported_user_id: string;
+  reporter_id: string | null;
+  reported_user_id: string | null;
   match_id: string | null;
   reason: string;
   details: string | null;
@@ -190,20 +192,4 @@ export interface DbConnection {
   vertical: Vertical;
   match_id: string;
   connected_at: string;
-}
-
-// ─── Enriched / view types ────────────────────────────────────────────────────
-
-export interface PublicProfile extends DbProfile {
-  user: Pick<DbUser, "id" | "name" | "avatar_url" | "email_domain">;
-  school?: DbSchoolProfile;
-  verticals: Vertical[];
-}
-
-export interface MatchWithPlayers extends DbMatch {
-  player_1: PublicProfile;
-  player_2: PublicProfile;
-  game: DbGame;
-  my_play_again: boolean;
-  partner_play_again: boolean;
 }

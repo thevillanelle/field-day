@@ -2,47 +2,54 @@
 
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { HOT_TAKE_PROMPTS } from "@/lib/hot-take";
+import { hotTakePrompts } from "@/lib/hot-take";
 import { submitGameAnswers } from "@/app/actions/match";
+import type { Vertical } from "@/lib/types";
 
 const SCALE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 export function HotTakeGame({
   matchId,
+  vertical,
   onComplete,
 }: {
   matchId: string;
+  vertical: Vertical;
   onComplete: () => void;
 }) {
+  const prompts = hotTakePrompts(vertical);
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const prompt = HOT_TAKE_PROMPTS[step];
+  const prompt = prompts[step];
 
   async function rate(value: number) {
     const next = { ...answers, [prompt.id]: value };
     setAnswers(next);
 
-    if (step < HOT_TAKE_PROMPTS.length - 1) {
+    if (step < prompts.length - 1) {
       setStep(step + 1);
       return;
     }
 
     setSubmitting(true);
-    await submitGameAnswers(matchId, next);
+    setError(null);
+    const res = await submitGameAnswers(matchId, next);
     setSubmitting(false);
-    onComplete();
+    if (res.error) setError(res.error);
+    else onComplete();
   }
 
   return (
     <Card className="rounded-2xl border border-[#e0d8ce] p-8 gap-6">
       <p className="text-xs font-semibold uppercase tracking-widest text-[#3a7d44]">
-        Hot Take · {step + 1} of {HOT_TAKE_PROMPTS.length}
+        Hot Take · {step + 1} of {prompts.length}
       </p>
       <p className="text-lg font-bold text-[#2d1a0e] text-center">&ldquo;{prompt.statement}&rdquo;</p>
       <div className="flex flex-col gap-2">
-        <div className="flex justify-between text-xs text-[#7a6e65] px-1">
+        <div className="flex justify-between text-xs text-[#6b6057] px-1">
           <span>Hard disagree</span>
           <span>Hard agree</span>
         </div>
@@ -60,6 +67,7 @@ export function HotTakeGame({
           ))}
         </div>
       </div>
+      {error && <p role="alert" className="text-sm text-red-700 text-center">{error}</p>}
     </Card>
   );
 }

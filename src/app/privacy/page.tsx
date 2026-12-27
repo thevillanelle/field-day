@@ -8,14 +8,15 @@ export default function PrivacyPage() {
           ← Field Day
         </Link>
         <h1 className="text-2xl font-bold text-[#2d1a0e]">Privacy Policy</h1>
-        <p className="text-sm text-[#7a6e65]">Last updated: this is an early build — expect changes.</p>
+        <p className="text-sm text-[#6b6057]">Last updated: this is an early build — expect changes.</p>
 
         <div className="flex flex-col gap-4 text-sm text-[#2d1a0e] leading-relaxed">
           <section>
             <h2 className="font-bold mb-1">What we collect</h2>
             <p>
               When you sign in with Google, we receive your name, email address, and profile photo. We store what
-              you add to your profile (bio, age, location, gender, interests, vibe quiz results) and the matches,
+              you add to your profile (bio, age, location, gender, interests, vibe quiz results, and your headline, industry
+              and company if you join Biz) and the matches,
               game results, and field notes generated as you use the app.
             </p>
           </section>
@@ -23,17 +24,17 @@ export default function PrivacyPage() {
           <section>
             <h2 className="font-bold mb-1">What we don&apos;t do</h2>
             <p>
-              We don&apos;t sell your data. We don&apos;t show your exact location or last name to a match before
-              you&apos;ve connected. Match partners only see your first name, photo, bio, and vibe type — not your
-              age, gender, or location.
+              We don&apos;t sell your data. A match sees your first name, photo, bio and interests, plus your headline
+              and industry in Biz. Once you both choose to play again you&apos;re connected, and that person can also
+              see your full name, city, vibe type, and company in Biz. We never show matches your age or gender.
             </p>
           </section>
 
           <section>
             <h2 className="font-bold mb-1">How matching uses your data</h2>
             <p>
-              Your profile and vertical preferences are used to find and score compatible matches. For Dating, who
-              you&apos;re shown to and matched with is filtered by the preferences you set — we never match outside
+              Your profile and the preferences you set in each field are used to find and score compatible matches. For Dating, who
+              you&apos;re matched with is filtered by the preferences you set — we never match outside
               what you&apos;ve told us you&apos;re looking for.
             </p>
           </section>
@@ -42,13 +43,14 @@ export default function PrivacyPage() {
             <h2 className="font-bold mb-1">Reports and safety</h2>
             <p>
               If you report or block someone, we store that report so it can be reviewed. It is not shared with the
-              person you reported.
+              person you reported. Field notes are checked automatically for contact details like phone numbers and
+              links. Those notes are still delivered, and our team can review them to catch scams.
             </p>
           </section>
 
           <section>
             <h2 className="font-bold mb-1">Your data, your control</h2>
-            <p>You can update your profile at any time. To request deletion of your account and data, reach out through the app.</p>
+            <p>You can update your profile at any time, and delete your account and data yourself in Settings. If you were part of a safety report, we keep the report without your account attached.</p>
           </section>
         </div>
       </div>

@@ -61,6 +61,7 @@ export default function OnboardingQuizPage() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<VibeType | null>(null);
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const question = QUESTIONS[step];
 
@@ -74,9 +75,11 @@ export default function OnboardingQuizPage() {
     }
 
     setPending(true);
+    setError(null);
     const res = await saveQuiz(nextAnswers);
     setPending(false);
-    if (res?.vibeType) setResult(res.vibeType);
+    if (res.vibeType) setResult(res.vibeType);
+    else setError(res.error ?? "That didn't save. Try again.");
   }
 
   if (result) {
@@ -88,12 +91,12 @@ export default function OnboardingQuizPage() {
             Your vibe
           </p>
           <h1 className="text-3xl font-bold text-[#2d1a0e]">{copy.label}</h1>
-          <p className="text-sm text-[#7a6e65]">{copy.blurb}</p>
+          <p className="text-sm text-[#6b6057]">{copy.blurb}</p>
           <Button
-            onClick={() => router.push("/dashboard")}
+            onClick={() => router.push("/discover")}
             className="rounded-full bg-[#3a7d44] hover:bg-[#2e6337] text-white h-10 mt-2 self-center px-8"
           >
-            Go to dashboard →
+            Find someone to play
           </Button>
         </Card>
       </div>
@@ -105,7 +108,7 @@ export default function OnboardingQuizPage() {
       <div className="w-full max-w-md flex flex-col gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-[#3a7d44] mb-2">
-            Step 3 of 3 · Question {step + 1} of {QUESTIONS.length}
+            Question {step + 1} of {QUESTIONS.length}
           </p>
         </div>
 
@@ -124,6 +127,7 @@ export default function OnboardingQuizPage() {
               </button>
             ))}
           </div>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         </Card>
       </div>
     </div>
